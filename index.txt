@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>行動線上打卡系統</title>
+    <!-- 引入 Tailwind CSS 進行手機端網頁優化 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 FontAwesome 圖標 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { -webkit-tap-highlight-color: transparent; }
+    </style>
+</head>
+<body class="bg-slate-100 font-sans min-h-screen flex flex-col justify-between">
+
+    <!-- 上方導覽列 -->
+    <header class="bg-blue-600 text-white text-center py-4 shadow-md sticky top-0 z-50">
+        <h1 class="text-xl font-bold tracking-wider"><i class="fa-solid fa-business-time mr-2"></i>行動線上打卡</h1>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-grow p-4 max-w-md mx-auto w-full space-y-6">
+        
+        <!-- 即時時間與日期顯示卡片 -->
+        <div class="bg-white rounded-2xl shadow-sm p-6 text-center border border-slate-200">
+            <div id="current-date" class="text-slate-500 font-medium text-sm mb-1">2026年07月17日 星期五</div>
+            <div id="current-time" class="text-4xl font-extrabold text-slate-800 tracking-normal my-2">00:00:00</div>
+            <div id="location-status" class="text-xs text-amber-600 font-medium mt-2 bg-amber-50 inline-block px-3 py-1 rounded-full">
+                <i class="fa-solid fa-location-dot animate-pulse mr-1"></i> 正在獲取 GPS 定位資訊...
+            </div>
+        </div>
+
+        <!-- 打卡按鈕區 -->
+        <div class="grid grid-cols-2 gap-4">
+            <!-- 上班打卡 -->
+            <button onclick="handlePunch('上班')" class="bg-emerald-500 active:bg-emerald-600 text-white rounded-2xl p-5 shadow-sm flex flex-col items-center justify-center transition-all transform active:scale-95 border-b-4 border-emerald-700">
+                <i class="fa-solid fa-circle-arrow-right text-3xl mb-2"></i>
+                <span class="text-lg font-bold">上班打卡</span>
+            </button>
+            <!-- 下班打卡 -->
+            <button onclick="handlePunch('下班')" class="bg-rose-500 active:bg-rose-600 text-white rounded-2xl p-5 shadow-sm flex flex-col items-center justify-center transition-all transform active:scale-95 border-b-4 border-b-rose-700">
+                <i class="fa-solid fa-circle-arrow-left text-3xl mb-2"></i>
+                <span class="text-lg font-bold">下班打卡</span>
+            </button>
+        </div>
+
+        <!-- 今日打卡紀錄列表 -->
+        <div class="bg-white rounded-2xl shadow-sm p-4 border border-slate-200">
+            <div class="flex justify-between items-center mb-3 border-b pb-2">
+                <h3 class="font-bold text-slate-700"><i class="fa-solid fa-clock-rotate-left mr-2 text-blue-500"></i>歷史打卡紀錄</h3>
+                <button onclick="clearRecords()" class="text-xs text-slate-400 hover:text-rose-500"><i class="fa-solid fa-trash-can mr-1"></i>清除紀錄</button>
+            </div>
+            <div id="records-list" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+                <!-- 紀錄會動態渲染到這裡 -->
+                <p class="text-center text-slate-400 py-4 text-sm">尚無打卡紀錄</p>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="text-center py-3 text-xs text-slate-400 bg-white border-t">
+        © 2026 線上打卡系統 · 手機通用版
+    </footer>
+
+    <!-- 核心邏輯 JavaScript -->
+    <script>
+        let currentCoords = { lat: null, lng: null };
+        let isLocationReady = false;
+
+        // 1. 即時時鐘與日期更新
+        function updateClock() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const date = String(now.getDate()).padStart(2, '0');
+            const weekDays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+            const day = weekDays[now.getDay()];
+            
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+
+            document.getElementById('current-date').innerText = `${year}年${month}月${date}日 ${day}`;
+            document.getElementById('current-time').innerText = `${hours}:${minutes}:${seconds}`;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // 2. 獲取手機 GPS 定位
+        function initLocation() {
+            const statusEl = document.getElementById('location-status');
+            if (!navigator.geolocation) {
+                statusEl.innerHTML = '<i class="fa-solid fa-circle-xmark mr-1"></i> 您的瀏覽器不支援 GPS 定位';
+                statusEl.className = "text-xs text-rose-600 font-medium mt-2 bg-rose-50 inline-block px-3 py-1 rounded-full";
+                return;
+            }
+
+            navigator.geolocation.watchPosition(
+                (position) => {
+                    currentCoords.lat = position.coords.latitude.toFixed(5);
+                    currentCoords.lng = position.coords.longitude.toFixed(5);
+                    isLocationReady = true;
+                    
+                    statusEl.innerHTML = `<i class="fa-solid fa-circle-check mr-1 text-emerald-500"></i> 定位成功 (緯度: ${currentCoords.lat}, 經度: ${currentCoords.lng})`;
+                    statusEl.className = "text-xs text-emerald-600 font-medium mt-2 bg-emerald-50 inline-block px-3 py-1 rounded-full";
+                },
+                (error) => {
+                    console.error(error);
+                    statusEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1"></i> 無法獲取定位，請開啟手機 GPS 並允許權限';
+                    statusEl.className = "text-xs text-rose-600 font-medium mt-2 bg-rose-50 inline-block px-3 py-1 rounded-full";
+                    isLocationReady = false;
+                },
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
+        }
+        window.onload = () => {
+            initLocation();
+            renderRecords();
+        };
+
+        // 3. 處理打卡動作
+        function handlePunch(type) {
+            if (!isLocationReady) {
+                alert("❌ 打卡失敗：尚未取得精確的 GPS 定位資訊，請檢查手機定位權限。");
+                return;
+            }
+
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+            const dateStr = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
+
+            const record = {
+                type: type,
+                date: dateStr,
+                time: timeStr,
+                lat: currentCoords.lat,
+                lng: currentCoords.lng
+            };
+
+            // 儲存至本地瀏覽器資料庫 (localStorage)
+            let records = JSON.parse(localStorage.getItem('punch_records')) || [];
+            records.unshift(record); // 新紀錄排在最前面
+            localStorage.setItem('punch_records', JSON.stringify(records));
+
+            // 重新渲染列表
+            renderRecords();
+
+            // 彈出成功提示
+            alert(`🎉 ${type}打卡成功！\n時間：${timeStr}\n座標：${currentCoords.lat}, ${currentCoords.lng}`);
+        }
+
+        // 4. 渲染打卡紀錄至畫面上
+        function renderRecords() {
+            const container = document.getElementById('records-list');
+            const records = JSON.parse(localStorage.getItem('punch_records')) || [];
+
+            if (records.length === 0) {
+                container.innerHTML = '<p class="text-center text-slate-400 py-4 text-sm">尚無打卡紀錄</p>';
+                return;
+            }
+
+            container.innerHTML = records.map(r => {
+                const isCheckIn = r.type === '上班';
+                const badgeColor = isCheckIn ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700';
+                return `
+                    <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100 text-sm">
+                        <div class="flex items-center space-x-3">
+                            <span class="px-2.5 py-1 rounded-md text-xs font-bold ${badgeColor}">${r.type}</span>
+                            <div>
+                                <div class="font-semibold text-slate-800">${r.time}</div>
+                                <div class="text-xs text-slate-400">${r.date}</div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <a href="https://www.google.com/maps/search/?api=1&query=${r.lat},${r.lng}" target="_blank" class="text-xs text-blue-500 hover:underline">
+                                <i class="fa-solid fa-map-location-dot mr-1"></i>查看地圖
+                            </a>
+                            <div class="text-[10px] text-slate-400 font-mono">${r.lat}, ${r.lng}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 5. 清除紀錄功能
+        function clearRecords() {
+            if (confirm("確定要清空所有的打卡歷史紀錄嗎？")) {
+                localStorage.removeItem('punch_records');
+                renderRecords();
+            }
+        }
+    </script>
+</body>
+</html>
